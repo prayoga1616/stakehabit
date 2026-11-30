@@ -199,7 +199,7 @@ func Render(path string) string {
 	}
 	sb.WriteString("| id | habit | stake | participants | pot |\n|---|---|---|---|---|\n")
 	for _, h := range habits {
-		sb.WriteString("| " + strconv.Itoa(h.id) + " | [" + h.title + "](/r/" + "gno.land/r/stakehabit" + ":" + strconv.Itoa(h.id) + ") | " +
+		sb.WriteString("| " + strconv.Itoa(h.id) + " | [" + h.title + "](/r/" + "gno.land/r/g1gejvp2qwwe09pjv7zhdye544ktvensvmk7p6eh/stakehabit" + ":" + strconv.Itoa(h.id) + ") | " +
 			strconv.FormatInt(h.stake, 10) + " | " + strconv.Itoa(len(h.order)) + " | " + strconv.FormatInt(h.pot, 10) + " |\n")
 	}
 	if len(habits) == 0 {
