@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>StakeHabit — on-chain accountability for Gno.land</title>
+<style>
+  :root{--bg:#0b0e1a;--panel:#141831;--panel2:#1a2042;--accent:#7c5cff;--accent2:#2dd4bf;--text:#e8e6f4;--muted:#8b90b0;--good:#34d399;--bad:#f87171;border-radius:12px}
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(1200px 600px at 70% -10%,#23204d 0%,var(--bg) 55%);color:var(--text);font-family:'Segoe UI',system-ui,sans-serif;min-height:100vh}
+  .wrap{max-width:960px;margin:0 auto;padding:40px 20px 80px}
+  header{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+  h1{font-size:44px;margin:0;letter-spacing:-1px;background:linear-gradient(90deg,var(--accent),var(--accent2));-webkit-background-clip:text;background-clip:text;color:transparent}
+  .tag{color:var(--muted);font-size:15px}
+  .sub{color:var(--muted);margin:10px 0 30px;max-width:640px;line-height:1.6}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin-bottom:34px}
+  .stat{background:var(--panel);border:1px solid #232750;border-radius:12px;padding:16px 18px}
+  .stat b{display:block;font-size:24px;color:var(--accent2)}
+  .stat span{color:var(--muted);font-size:13px}
+  .habit{background:var(--panel);border:1px solid #232750;border-radius:14px;padding:22px;margin-bottom:18px;transition:border-color .2s}
+  .habit:hover{border-color:var(--accent)}
+  .habit h2{margin:0 0 6px;font-size:20px}
+  .meta{display:flex;gap:18px;flex-wrap:wrap;color:var(--muted);font-size:14px;margin-bottom:12px}
+  .meta b{color:var(--text)}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th{color:var(--muted);text-align:left;font-weight:600;padding:6px 8px;border-bottom:1px solid #2a3060}
+  td{padding:6px 8px;border-bottom:1px solid #1e2347}
+  .pill{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12px}
+  .live{background:#123b31;color:var(--good)} .closed{background:#3b2222;color:var(--bad)}
+  .steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin:26px 0}
+  .step{background:var(--panel2);border-radius:12px;padding:18px}
+  .step b{color:var(--accent)} .step p{margin:6px 0 0;color:var(--muted);font-size:13.5px;line-height:1.5}
+  code{background:#0e1228;padding:2px 6px;border-radius:6px;font-size:12.5px;color:#c3c8ff;word-break:break-all}
+  pre{background:#0e1228;padding:14px;border-radius:10px;overflow:auto;font-size:12.5px;color:#c3c8ff;line-height:1.5}
+  footer{margin-top:40px;color:var(--muted);font-size:13px}
+  footer a{color:var(--accent2)}
+  #err{display:none;background:#5c1a1a;color:#fff;padding:12px;border-radius:10px;margin-bottom:20px;white-space:pre-wrap;font-size:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><h1>🧉 StakeHabit</h1><span class="tag">on Gno.land · Onyx testnet</span></header>
+  <p class="sub">New Year's resolutions die because quitting is free. StakeHabit makes skipping cost something: <b>stake ugnot on a habit, check in every window — miss one and your stake funds everyone who stayed consistent.</b></p>
+  <div id="err"></div>
+  <div class="stats" id="stats"></div>
+  <div id="habits"></div>
+
+  <h2 style="margin-top:44px">How to play</h2>
+  <div class="steps">
+    <div class="step"><b>1 · Stake</b><p>Create a habit with <code>gnokey</code> and send your stake in ugnot with the transaction. It's escrowed by the realm.</p></div>
+    <div class="step"><b>2 · Check in</b><p>Once per window, on-chain. Windows are counted from block height — fully deterministic.</p></div>
+    <div class="step"><b>3 · Settle</b><p>Anyone can settle after the last window. Consistent players split the forfeited stakes; refunds if everyone made it.</p></div>
+  </div>
+  <pre>gnokey maketx call \
+  -pkgpath "gno.land/r/g1gejvp2qwwe09pjv7zhdye544ktvensvmk7p6eh/stakehabit" \
+  -func CreateHabit -args "morning run" -args 100 -args 3 \
+  -send 100000ugnot -gas-fee 500000ugnot -gas-wanted 8000000 \
+  -chainid onyx-1 -remote https://rpc.latest.testnets.gno.land:443 &lt;yourkey&gt;</pre>
+
+  <footer>Realm: <a href="https://latest.testnets.gno.land/r/g1gejvp2qwwe09pjv7zhdye544ktvensvmk7p6eh/stakehabit">gnoweb</a> · Code: <a href="https://github.com/prayoga1616/stakehabit">GitHub</a> · Built for the Gnome Tavern hackathon</footer>
+</div>
+<script>
+const PKG = "gno.land/r/g1gejvp2qwwe09pjv7zhdye544ktvensvmk7p6eh/stakehabit";
+const RPC = "https://rpc.latest.testnets.gno.land:443/";
+function report(e){ const n=document.getElementById('err'); n.style.display='block'; n.textContent=String(e); }
+async function qrender(path){
+  const payload = btoa(PKG+":"+path);
+  const body = {jsonrpc:"2.0", id:1, method:"abci_query", params:{path:"vm/qrender", data:payload, height:"0", prove:false}};
+  const r = await fetch(RPC, {method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify(body)});
+  const d = await r.json();
+  const resp = d.result && d.result.response;
+  const raw = resp && (resp.value !== undefined ? resp.value : (resp.ResponseBase && resp.ResponseBase.Data));
+  const rbErr = resp && resp.ResponseBase && resp.ResponseBase.Error;
+  if(!resp || raw == null || rbErr) throw new Error((rbErr && rbErr.Log) || (resp && resp.log) || "query failed");
+  return new TextDecoder().decode(Uint8Array.from(atob(raw), c=>c.charCodeAt(0)));
+}
+function esc(s){return s.replace(/&/g,"&amp;").replace(/</g,"&lt;")}
+function mdToHtml(md){
+  const out=[]; const lines=md.split(/\r?\n/); let i=0;
+  while(i<lines.length){
+    const L=lines[i];
+    if(L.startsWith("| ") && i+1<lines.length && lines[i+1].startsWith("|--")){
+      let rows=[]; let j=i+2;
+      while(j<lines.length && lines[j].startsWith("|")){ rows.push(lines[j].split("|").slice(1,-1).map(x=>x.trim())); j++; }
+      const head=lines[i].split("|").slice(1,-1).map(x=>x.trim());
+      out.push("<table><tr>"+head.map(h=>"<th>"+esc(h)+"</th>").join("")+"</tr>"+rows.map(r=>"<tr>"+r.map(c=>"<td>"+esc(c)+"</td>").join("")+"</tr>").join("")+"</table>");
+      i=j; continue;
+    }
+    if(L.startsWith("- ")) out.push("<p style='color:var(--muted)'>"+esc(L.slice(2))+"</p>");
+    else if(L.startsWith("# ")) out.push("<h2>"+esc(L.slice(2))+"</h2>");
+    else if(L.trim() && !L.startsWith("---")) out.push("<p style='color:var(--muted)'>"+esc(L)+"</p>");
+    i++;
+  }
+  return out.join("\n");
+}
+function parseHabits(listMd){
+  const habits=[];
+  for(const line of listMd.split(/\r?\n/)){
+    const m = line.match(/^\|\s*(\d+)\s*\|\s*(.+?)\s*\|\s*(\d+)\s*\|\s*(\d+)\s*\|\s*(\d+)\s*\|$/);
+    if(m){ const tl = m[2].match(/\[(.*?)\]/); habits.push({id:+m[1], title: tl?tl[1]:m[2], stake:+m[3], players:+m[4], pot:+m[5]}); }
+  }
+  return habits;
+}
+function fmt(n){ if(n<1e6) return n.toLocaleString()+" ugnot"; return (n/1e6).toLocaleString(undefined,{maximumFractionDigits:2})+" GNOT"; }
+(async()=>{
+  try{
+    const list = await qrender("");
+    const habits = parseHabits(list);
+    document.getElementById('stats').innerHTML =
+      `<div class="stat"><b>${habits.length}</b><span>habits staked</span></div>`+
+      `<div class="stat"><b>${habits.reduce((a,h)=>a+h.players,0)}</b><span>participants</span></div>`+
+      `<div class="stat"><b>${fmt(habits.reduce((a,h)=>a+h.pot,0))}</b><span>total escrowed</span></div>`+
+      `<div class="stat"><b>${habits.length?fmt(Math.max(...habits.map(h=>h.pot))):"0"}</b><span>biggest pot</span></div>`;
+    const host=document.getElementById('habits');
+    if(!habits.length){ host.innerHTML="<p class='sub'>No habits yet — be the first to stake one.</p>"; return; }
+    for(const h of habits){
+      const div=document.createElement('div'); div.className='habit';
+      div.innerHTML = `<h2>${esc(h.title)} <span class="pill live" id="p${h.id}">…</span></h2>`+
+        `<div class="meta"><span>stake <b>${fmt(h.stake)}</b></span><span>players <b>${h.players}</b></span><span>pot <b>${fmt(h.pot)}</b></span></div>`+
+        `<div id="t${h.id}"><em style="color:var(--muted)">loading…</em></div>`;
+      host.appendChild(div);
+      try{
+        const info = await qrender(String(h.id));
+        const closed = /closed: true/.test(info);
+        const pill = document.getElementById('p'+h.id);
+        pill.textContent = closed?"closed":"live"; pill.className = "pill "+(closed?"closed":"live");
+        const k = info.indexOf("| participant");
+        document.getElementById('t'+h.id).innerHTML = mdToHtml(k>=0 ? info.slice(k) : "");
+      }catch(e){ document.getElementById('t'+h.id).textContent="("+e+")"; }
+    }
+  }catch(e){ report(e); }
+})();
+</script>
+</body>
+</html>
